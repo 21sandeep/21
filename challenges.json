@@ -1,0 +1,83 @@
+[
+  {
+    "id": "easy_1",
+    "level": "easy",
+    "title": "Top 10 newest customers",
+    "prompt": "Return the 10 most recently signed up customers.",
+    "expected_columns": ["customer_id", "signup_date"],
+    "hint": "Sort by signup_date descending and limit 10.",
+    "solution_sql": "SELECT customer_id, signup_date FROM customers ORDER BY signup_date DESC, customer_id DESC LIMIT 10"
+  },
+  {
+    "id": "easy_2",
+    "level": "easy",
+    "title": "Orders by status",
+    "prompt": "Count how many orders exist in each status.",
+    "expected_columns": ["status", "order_count"],
+    "hint": "GROUP BY status.",
+    "solution_sql": "SELECT status, COUNT(*) AS order_count FROM orders GROUP BY status ORDER BY status"
+  },
+  {
+    "id": "easy_3",
+    "level": "easy",
+    "title": "Customers from US",
+    "prompt": "List first 20 customer IDs from US customers.",
+    "expected_columns": ["customer_id"],
+    "hint": "Use WHERE country = 'US'.",
+    "solution_sql": "SELECT customer_id FROM customers WHERE country = 'US' ORDER BY customer_id LIMIT 20"
+  },
+  {
+    "id": "medium_1",
+    "level": "medium",
+    "title": "Revenue by category",
+    "prompt": "Calculate total gross revenue by category for non-cancelled orders.",
+    "expected_columns": ["category_name", "gross_revenue"],
+    "hint": "Join orders -> order_items -> products -> categories and sum quantity * unit_price.",
+    "solution_sql": "SELECT c.category_name, ROUND(SUM(oi.quantity * oi.unit_price), 2) AS gross_revenue FROM orders o JOIN order_items oi ON o.order_id = oi.order_id JOIN products p ON oi.product_id = p.product_id JOIN categories c ON p.category_id = c.category_id WHERE o.status <> 'cancelled' GROUP BY c.category_name ORDER BY gross_revenue DESC, c.category_name"
+  },
+  {
+    "id": "medium_2",
+    "level": "medium",
+    "title": "Top customers by spend",
+    "prompt": "Return the top 15 customers by total spend in completed orders.",
+    "expected_columns": ["customer_id", "total_spend"],
+    "hint": "Aggregate spend from completed orders only.",
+    "solution_sql": "SELECT o.customer_id, ROUND(SUM(oi.quantity * oi.unit_price), 2) AS total_spend FROM orders o JOIN order_items oi ON o.order_id = oi.order_id WHERE o.status = 'completed' GROUP BY o.customer_id ORDER BY total_spend DESC, o.customer_id LIMIT 15"
+  },
+  {
+    "id": "medium_3",
+    "level": "medium",
+    "title": "Daily orders in 2023",
+    "prompt": "Show each day in 2023 with count of orders for that day (only days that have orders).",
+    "expected_columns": ["order_date", "order_count"],
+    "hint": "Filter by date range in 2023 and group by order_date.",
+    "solution_sql": "SELECT o.order_date, COUNT(*) AS order_count FROM orders o WHERE o.order_date >= '2023-01-01' AND o.order_date < '2024-01-01' GROUP BY o.order_date ORDER BY o.order_date"
+  },
+  {
+    "id": "hard_1",
+    "level": "hard",
+    "title": "Customer repeat purchase rate",
+    "prompt": "Find customers with at least 3 completed orders and return their average days between first and last completed order rounded to 2 decimals.",
+    "expected_columns": ["customer_id", "avg_days_span"],
+    "hint": "Use MIN/MAX dates and count completed orders per customer.",
+    "solution_sql": "SELECT customer_id, ROUND(DATEDIFF(MAX(order_date), MIN(order_date)) / (COUNT(*) - 1), 2) AS avg_days_span FROM orders WHERE status = 'completed' GROUP BY customer_id HAVING COUNT(*) >= 3 ORDER BY avg_days_span DESC, customer_id LIMIT 100"
+  },
+  {
+    "id": "hard_2",
+    "level": "hard",
+    "title": "Category share per country",
+    "prompt": "For each country, return the category with the highest revenue in non-cancelled orders (country, category_name, revenue).",
+    "expected_columns": ["country", "category_name", "revenue"],
+    "hint": "Use a window function (ROW_NUMBER) over country partition ordered by revenue desc.",
+    "solution_sql": "WITH revenue_cte AS (SELECT cu.country, c.category_name, ROUND(SUM(oi.quantity * oi.unit_price), 2) AS revenue FROM orders o JOIN customers cu ON o.customer_id = cu.customer_id JOIN order_items oi ON o.order_id = oi.order_id JOIN products p ON oi.product_id = p.product_id JOIN categories c ON p.category_id = c.category_id WHERE o.status <> 'cancelled' GROUP BY cu.country, c.category_name), ranked AS (SELECT country, category_name, revenue, ROW_NUMBER() OVER (PARTITION BY country ORDER BY revenue DESC, category_name) AS rn FROM revenue_cte) SELECT country, category_name, revenue FROM ranked WHERE rn = 1 ORDER BY country"
+  },
+  {
+    "id": "hard_3",
+    "level": "hard",
+    "title": "Session conversion rate",
+    "prompt": "Compute conversion rate = checkout sessions / total sessions per device from page_views.",
+    "expected_columns": ["device", "conversion_rate"],
+    "hint": "A checkout session is a session_id that has at least one page_type='checkout'.",
+    "solution_sql": "WITH session_flags AS (SELECT device, session_id, MAX(CASE WHEN page_type = 'checkout' THEN 1 ELSE 0 END) AS converted FROM page_views GROUP BY device, session_id) SELECT device, ROUND(SUM(converted) / COUNT(*), 4) AS conversion_rate FROM session_flags GROUP BY device ORDER BY device"
+  }
+]
